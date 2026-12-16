@@ -1,6 +1,6 @@
 import httpx
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException, status
+from pydantic import BaseModel, Field
 
 app = FastAPI()
 
@@ -9,6 +9,18 @@ class GitHubProfile(BaseModel):
     login: str
     public_repos: int
     html_url: str
+
+
+class NoteCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    body: str = Field(min_length=1)
+
+
+class NoteResponse(NoteCreate):
+    id: int
+
+
+notes_db: list[dict] = []
 
 
 @app.get("/")
@@ -46,3 +58,22 @@ def get_github_profile(username: str):
         )
 
     return response.json()
+
+
+@app.post(
+    "/notes",
+    response_model=NoteResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_note(note: NoteCreate):
+    new_note = {
+        "id": len(notes_db) + 1,
+        **note.model_dump(),
+    }
+    notes_db.append(new_note)
+    return new_note
+
+
+@app.get("/notes", response_model=list[NoteResponse])
+def list_notes():
+    return notes_db
